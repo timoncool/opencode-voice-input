@@ -32,7 +32,6 @@ struct Inner {
 struct Active {
     id: u64,
     owner: String,
-    source: String,
     dictation: Arc<dyn Dictation>,
     last_hb: Instant,
     close: Arc<Notify>,
@@ -146,13 +145,14 @@ async fn capabilities(State(state): State<ApiState>, headers: HeaderMap) -> Resp
 #[derive(Deserialize, Default)]
 struct StartBody {
     #[serde(default)]
+    #[allow(dead_code)]
     source: String,
     #[serde(default)]
     #[allow(dead_code)]
     partials: bool,
 }
 
-async fn start_dictation(State(state): State<ApiState>, headers: HeaderMap, Json(body): Json<StartBody>) -> Response {
+async fn start_dictation(State(state): State<ApiState>, headers: HeaderMap, Json(_body): Json<StartBody>) -> Response {
     if let Some(r) = check_auth(&state.inner, &headers) {
         return r;
     }
@@ -174,7 +174,6 @@ async fn start_dictation(State(state): State<ApiState>, headers: HeaderMap, Json
     *guard = Some(Active {
         id,
         owner: owner.clone(),
-        source: body.source,
         dictation,
         last_hb: Instant::now(),
         close: Arc::new(Notify::new()),
@@ -258,17 +257,11 @@ async fn partials(State(state): State<ApiState>, AxPath(id): AxPath<u64>, header
         guard
             .as_ref()
             .filter(|a| a.id == id && Some(a.owner.as_str()) == owner_header(&headers))
-            .map(|a| (a.dictation.clone(), a.close.clone(), a.done.clone(), a.source.clone()))
+            .map(|a| (a.dictation.clone(), a.close.clone(), a.done.clone()))
     };
-    let Some((dictation, close, done, source)) = found else {
+    let Some((dictation, close, done)) = found else {
         return err(StatusCode::NOT_FOUND, "dictation-not-found", "no active dictation with this id");
     };
-    // Desktop's native preview is a single-line, head-truncated ticker; keep live words off it
-    // so the finished transcript lands directly in the composer instead.
-    if source == "OpenCode" {
-        let empty = futures_util::stream::empty::<Result<Event, Infallible>>();
-        return Sse::new(empty).into_response();
-    }
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(16);
     tokio::spawn(async move {
         let first = dictation.partial();

@@ -1,11 +1,15 @@
 # Changelog
 
+## [0.2.2] - 2026-12-19
+
+### Fixed
+
+- **Restored the built-in Desktop dictation preview**: reverted the 0.2.1 change that sent an empty partials stream to OpenCode Desktop. Live words are streamed to Desktop again; the native preview line works as before, and the TUI footer shows the full live text again.
+
 ## [0.2.1] - 2026-12-19
 
 ### Changed
 
-- **Desktop dictation puts the transcript straight into the composer**: live partials are no longer streamed to OpenCode Desktop, whose native preview is a single-line, head-truncated ticker that slides off the edge on long dictation. Desktop's `source: "OpenCode"` session gets an empty partials stream, so the finished text is inserted at the caret; the TUI plugin (`source: "opencode-voice-input"`) keeps streaming partials.
-- **TUI footer live indicator shows only the last 40 characters** so long dictation no longer overflows the status line.
 - **README and DONATE blocks match the top-line repositories**: header badges with Download and Donate, Support the Author block with the canonical crypto lines, Star History chart, Other projects and Authors sections, `docs/logo.svg`, and a Russian `DONATE.ru.md`.
 
 ## [0.2.0] - 2026-12-19
