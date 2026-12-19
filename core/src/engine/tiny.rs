@@ -26,7 +26,7 @@ impl TinyAsrEngine {
         let mut models = Models::load(Files { asr: &asr, vad: &vad })
             .map_err(|e| anyhow::anyhow!("tinyasr: {e}"))?;
         let threads = std::thread::available_parallelism()
-            .map(|n| n.get().min(8))
+            .map(|n| n.get().min(16))
             .unwrap_or(4);
         models.set_threads(threads);
         let chunk_samples = ((models.chunk_ms() as usize) * 16).max(1600);
@@ -101,7 +101,11 @@ fn run_dictation(
     partial: &Mutex<Partial>,
     stop: &std::sync::mpsc::Receiver<()>,
 ) -> Result<String, String> {
-    let mut session = Session::new(models, &[language], Options::default());
+    let started = std::time::Instant::now();
+    let mut options = Options::default();
+    options.start_lang = language.to_string();
+    options.clock = Some(Box::new(move || started.elapsed().as_secs_f64()));
+    let mut session = Session::new(models, &[language], options);
     let mut committed: Vec<Word> = Vec::new();
     let mut tentative = String::new();
     let capture = capture::start()?;
