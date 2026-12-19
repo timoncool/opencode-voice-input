@@ -18,6 +18,8 @@
 
 [English](README.md) · **Русский**
 
+![opencode-voice-input — голосовой ввод в OpenCode, демо](docs/demo.gif)
+
 </div>
 
 ## Что это
