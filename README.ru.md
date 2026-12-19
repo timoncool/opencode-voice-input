@@ -1,8 +1,14 @@
 <div align="center">
 
+<img src="docs/logo.svg" width="112" alt="Логотип opencode-voice-input"/>
+
 # opencode-voice-input
 
 **Локальный голосовой ввод для [OpenCode](https://opencode.ai) — говорите вместо того, чтобы печатать. Родная кнопка-микрофон и `Ctrl+Shift+M` в OpenCode Desktop, `/voice` в TUI. Распознавание на вашей машине: по умолчанию TinyASR, движком можно выбрать Speech Studio (GigaAM); звук не покидает компьютер.**
+
+[![Install](https://img.shields.io/badge/Install-OpenCode_plugin-7c3aed?style=for-the-badge)](#быстрый-старт)
+[![Download](https://img.shields.io/badge/Download-Windows_x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/timoncool/opencode-voice-input/releases/latest)
+[![Donate](https://img.shields.io/badge/Support-Donate-ff69b4?style=for-the-badge)](DONATE.ru.md)
 
 [![License](https://img.shields.io/github/license/timoncool/opencode-voice-input?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/timoncool/opencode-voice-input?style=flat-square)](https://github.com/timoncool/opencode-voice-input/stargazers)
@@ -152,16 +158,38 @@ OpenCode TUI (/voice) ── plugin/src/core.ts ── HTTP 127.0.0.1:<port>, Be
 - **Плагин не видит новый релиз** — OpenCode кеширует плагины, поставленные с GitHub; повторите
   `opencode plugin add github:timoncool/opencode-voice-input`. Бинарь ядра рядом скачивается, только если его нет.
 
+## Другие проекты [@timoncool](https://github.com/timoncool)
+
+| Проект | Описание |
+|---------|-------------|
+| [YuE2 Studio](https://github.com/timoncool/YuE2-Studio) | Локальный генератор песен с редактируемой партитурой |
+| [Speech Studio](https://github.com/timoncool/speech-studio) | Офлайн-студия голоса — озвучка, клонирование, распознавание речи |
+| [Dub Studio](https://github.com/timoncool/dub-studio) | Офлайн-студия ИИ-дубляжа видео |
+| [Art Studio](https://github.com/timoncool/art-studio) | Локальная ИИ-студия изображений |
+
+## Авторы
+
+- **Nerual Dreming** — [Telegram](https://t.me/nerual_dreming) · [X](https://x.com/nerualdreming) · [neuro-cartel.com](https://neuro-cartel.com) · основатель [ArtGeneration.me](https://artgeneration.me)
+
 ## Поддержать автора
 
-Я пишу открытый софт и занимаюсь AI-исследованиями — почти всё, что делаю, доступно бесплатно. Пожертвования
-помогают делать и исследовать больше.
+Я создаю опенсорс софт и занимаюсь исследованиями в области ИИ. Большая часть всего, что я делаю, находится в открытом доступе. Ваши пожертвования позволяют мне создавать и исследовать больше, не отвлекаясь на поиск еды для продолжения существования =)
 
-**[Все способы поддержать](DONATE.md)** | **[dalink.to/nerual_dreming](https://dalink.to/nerual_dreming)** | **[boosty.to/neuro_art](https://boosty.to/neuro_art)**
+**[Все способы поддержать](DONATE.ru.md)** · [English](DONATE.md) | **[dalink.to/nerual_dreming](https://dalink.to/nerual_dreming)** | **[boosty.to/neuro_art](https://boosty.to/neuro_art)**
 
 - **BTC:** `1E7dHL22RpyhJGVpcvKdbyZgksSYkYeEBC`
 - **ETH (ERC20):** `0xb5db65adf478983186d4897ba92fe2c25c594a0c`
 - **USDT (TRC20):** `TQST9Lp2TjK6FiVkn4fwfGUee7NmkxEE7C`
+
+## История звёзд
+
+<a href="https://github.com/timoncool/opencode-voice-input/stargazers">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="docs/stars-dark.svg" />
+   <source media="(prefers-color-scheme: light)" srcset="docs/stars-light.svg" />
+   <img alt="График истории звёзд" src="docs/stars-light.svg" />
+ </picture>
+</a>
 
 ## Лицензия
 

@@ -69,6 +69,12 @@ export function apiUrl(ep: Endpoint, path: string): string {
   return `http://127.0.0.1:${ep.port}${path}`
 }
 
+export function tailText(text: string, max = 40): string {
+  const trimmed = text.trim()
+  if (trimmed.length <= max) return trimmed
+  return `…${trimmed.slice(trimmed.length - max).trimStart()}`
+}
+
 export function parseSseLine(line: string): Partial | null {
   const trimmed = line.trim()
   if (!trimmed.startsWith("data:")) return null
@@ -159,7 +165,7 @@ export async function startDictation(
   const response = await fetch(apiUrl(ep, "/dictations"), {
     method: "POST",
     headers: { ...auth, "content-type": "application/json" },
-    body: JSON.stringify({ source: "OpenCode", partials: true }),
+    body: JSON.stringify({ source: "opencode-voice-input", partials: true }),
   })
   if (!response.ok) {
     const detail = await response.text().catch(() => "")

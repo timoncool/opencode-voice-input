@@ -192,6 +192,25 @@ fn heartbeat_timeout_cancels_recording() {
 }
 
 #[test]
+fn desktop_source_gets_empty_partials_stream() {
+    let (port, token) = start_default();
+    let base = format!("http://127.0.0.1:{port}");
+    let started = read_json(
+        post_json(&format!("{base}/dictations"), &token, &serde_json::json!({ "source": "OpenCode", "partials": true })).unwrap(),
+    );
+    let id = started["id"].as_u64().unwrap();
+    let owner_token = started["ownerToken"].as_str().unwrap().to_string();
+    let body = ureq::get(&format!("{base}/dictations/{id}/partials"))
+        .set("Authorization", &format!("Bearer {token}"))
+        .set("x-hex-dictation-token", &owner_token)
+        .call()
+        .unwrap()
+        .into_string()
+        .unwrap();
+    assert!(body.is_empty(), "expected no preview events, got: {body}");
+}
+
+#[test]
 fn capabilities_report_partials_only_for_streaming_engine() {
     let state = ApiState::new(Arc::new(SpeechStudioEngine::new("http://127.0.0.1:1")), "token");
     let port = start_server(state);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { apiUrl, findCoreBin, parseSseLine, readEndpoint } from "../src/core.ts"
+import { apiUrl, findCoreBin, parseSseLine, readEndpoint, tailText } from "../src/core.ts"
 
 test("parseSseLine parses data events and ignores others", () => {
   assert.deepEqual(parseSseLine('data: {"stable":"a","tentative":"b"}'), { stable: "a", tentative: "b" })
@@ -20,6 +20,11 @@ test("readEndpoint reads {port, token} and returns null when missing", () => {
   assert.deepEqual(readEndpoint(file), { port: 1234, token: "t" })
   writeFileSync(file, JSON.stringify({ port: "bad" }))
   assert.equal(readEndpoint(file), null)
+})
+
+test("tailText keeps a short live line within max chars", () => {
+  assert.equal(tailText("  привет мир  "), "привет мир")
+  assert.equal(tailText("одно два три четыре", 10), "…три четыре")
 })
 
 test("apiUrl builds the local endpoint url", () => {

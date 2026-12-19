@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { Show, createSignal } from "solid-js"
-import { ensureCore, ensureDaemon, startDictation, type Recording } from "./core.ts"
+import { ensureCore, ensureDaemon, startDictation, tailText, type Recording } from "./core.ts"
 
 export default Plugin.define({
   id: "opencode-voice-input",
@@ -53,7 +53,7 @@ export default Plugin.define({
           const ep = await ensureDaemon(coreBin)
           const started = await startDictation(ep, (partial) => {
             const text = `${partial.stable} ${partial.tentative}`.trim()
-            setLive(text)
+            setLive(tailText(text))
           })
           active = started
           activeSession = sessionID

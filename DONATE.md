@@ -1,18 +1,21 @@
 <div align="center">
 
+**English** · [Русский](DONATE.ru.md)
+
 # Support Open-Source AI
 
-[![Donate Card](https://img.shields.io/badge/Card_%2FPayPal-dalink.to-29ABE2?style=for-the-badge&logo=paypal&logoColor=white)](https://dalink.to/nerual_dreming)
+[![Donate Card](https://img.shields.io/badge/Card_%2F_PayPal-dalink.to-29ABE2?style=for-the-badge&logo=paypal&logoColor=white)](https://dalink.to/nerual_dreming)
 [![Boosty](https://img.shields.io/badge/Monthly-Boosty-F15F2C?style=for-the-badge)](https://boosty.to/neuro_art)
 
 </div>
 
 **opencode-voice-input** is written and maintained by **Nerual Dreming** — artist, founder of
 [ArtGeneration.me](https://artgeneration.me) and of the Neuro-Cartel community, and the author of
-[Speech Studio](https://github.com/timoncool/speech-studio) and [Dub Studio](https://github.com/timoncool/dub-studio).
+[YuE2 Studio](https://github.com/timoncool/YuE2-Studio), [Speech Studio](https://github.com/timoncool/speech-studio)
+and [Dub Studio](https://github.com/timoncool/dub-studio).
 
-The tool is free, runs entirely on your own machine, and sends nothing anywhere: dictation is local. If it saves you
-time or lets you work without a paid dictation service, that difference is what keeps work like this going.
+The tool is free, runs entirely on your own machine, and sends nothing anywhere. If it replaced a paid dictation
+service or a subscription for you, that difference is what keeps work like this going.
 
 | Method | Link |
 |--------|------|
@@ -30,8 +33,8 @@ time or lets you work without a paid dictation service, that difference is what 
 ### Other than money
 
 - ⭐ Star the repository — it is how other people find it.
-- 🐞 Open an issue with the details when something breaks; a report turns a complaint into a fix.
-- 🌍 Send a translation or wording fix — the plugin and the docs are in English and Russian.
+- 🐞 Open an issue with the log when something breaks; a log turns a complaint into a fix.
+- 🌍 Send a translation fix — the plugin and the docs speak English and Russian.
 - 📣 Post what you dictated with it and say what it was made in.
 
 ---

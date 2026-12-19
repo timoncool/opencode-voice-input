@@ -1,8 +1,14 @@
 <div align="center">
 
+<img src="docs/logo.svg" width="112" alt="opencode-voice-input logo"/>
+
 # opencode-voice-input
 
 **Local voice dictation for [OpenCode](https://opencode.ai) — speak instead of typing. A native mic button and `Ctrl+Shift+M` in OpenCode Desktop, `/voice` in the TUI. Local ASR on your own machine: TinyASR by default, Speech Studio (GigaAM) as the engine; audio never leaves the computer.**
+
+[![Install](https://img.shields.io/badge/Install-OpenCode_plugin-7c3aed?style=for-the-badge)](#quick-start)
+[![Download](https://img.shields.io/badge/Download-Windows_x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/timoncool/opencode-voice-input/releases/latest)
+[![Donate](https://img.shields.io/badge/Support-Donate-ff69b4?style=for-the-badge)](DONATE.md)
 
 [![License](https://img.shields.io/github/license/timoncool/opencode-voice-input?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/timoncool/opencode-voice-input?style=flat-square)](https://github.com/timoncool/opencode-voice-input/stargazers)
@@ -152,16 +158,38 @@ binary and the model files, and — with the `speech-studio` engine — to talk 
   `opencode plugin add github:timoncool/opencode-voice-input`. The core binary next to it is only downloaded when
   missing.
 
-## Support the author
+## Other projects by [@timoncool](https://github.com/timoncool)
 
-I build open-source software and do AI research — most of what I make is freely available. Donations let me build
-and research more.
+| Project | Description |
+|---------|-------------|
+| [YuE2 Studio](https://github.com/timoncool/YuE2-Studio) | Local AI song generator with an editable score |
+| [Speech Studio](https://github.com/timoncool/speech-studio) | Offline voice studio — text-to-speech, voice cloning, speech recognition |
+| [Dub Studio](https://github.com/timoncool/dub-studio) | Offline AI video dubbing studio |
+| [Art Studio](https://github.com/timoncool/art-studio) | Local AI image studio |
 
-**[All the ways to support](DONATE.md)** | **[dalink.to/nerual_dreming](https://dalink.to/nerual_dreming)** | **[boosty.to/neuro_art](https://boosty.to/neuro_art)**
+## Authors
+
+- **Nerual Dreming** — [Telegram](https://t.me/nerual_dreming) · [X](https://x.com/nerualdreming) · [neuro-cartel.com](https://neuro-cartel.com) · founder of [ArtGeneration.me](https://artgeneration.me)
+
+## Support the Author
+
+I build open-source software and do AI research. Most of what I create is free and available to everyone. Your donations help me keep creating without worrying about where the next meal comes from =)
+
+**[All donation methods](DONATE.md)** · [Русский](DONATE.ru.md) | **[dalink.to/nerual_dreming](https://dalink.to/nerual_dreming)** | **[boosty.to/neuro_art](https://boosty.to/neuro_art)**
 
 - **BTC:** `1E7dHL22RpyhJGVpcvKdbyZgksSYkYeEBC`
 - **ETH (ERC20):** `0xb5db65adf478983186d4897ba92fe2c25c594a0c`
 - **USDT (TRC20):** `TQST9Lp2TjK6FiVkn4fwfGUee7NmkxEE7C`
+
+## Star History
+
+<a href="https://github.com/timoncool/opencode-voice-input/stargazers">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="docs/stars-dark.svg" />
+   <source media="(prefers-color-scheme: light)" srcset="docs/stars-light.svg" />
+   <img alt="Star history chart" src="docs/stars-light.svg" />
+ </picture>
+</a>
 
 ## License
 
