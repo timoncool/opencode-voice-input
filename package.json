@@ -1,0 +1,18 @@
+{
+  "name": "opencode-voice-input",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "description": "Voice dictation for OpenCode — local ASR (TinyASR / Speech Studio GigaAM), native mic button in Desktop and /voice in TUI",
+  "exports": {
+    ".": "./plugin/src/index.ts",
+    "./tui": "./plugin/src/tui.tsx"
+  },
+  "files": [
+    "plugin/src",
+    "plugin/README.md"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}

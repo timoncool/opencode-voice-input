@@ -1,0 +1,24 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release -p opencode-voice-input-core
+      - name: Stage release asset
+        shell: pwsh
+        run: Copy-Item target/release/opencode-voice-input-core.exe target/release/opencode-voice-input-core-win-x64.exe
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/opencode-voice-input-core-win-x64.exe
