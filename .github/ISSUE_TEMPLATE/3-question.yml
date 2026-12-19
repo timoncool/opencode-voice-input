@@ -1,0 +1,33 @@
+name: Question / Вопрос
+description: How to do something, or something is unclear — как сделать или что-то непонятно
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in any language - English, русский, ??. На любом языке.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question / Ваш вопрос
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: opencode-voice-input version / Версия
+      description: "`opencode-voice-input-core --version`"
+      placeholder: "0.2.0"
+  - type: input
+    id: os
+    attributes:
+      label: System / Система
+      placeholder: "Windows 11 24H2"
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine / Движок
+      options:
+        - TinyASR (default)
+        - Speech Studio (GigaAM)
+        - Not sure / Не знаю

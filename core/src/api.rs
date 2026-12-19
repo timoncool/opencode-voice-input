@@ -1,5 +1,5 @@
 //! Hex-compatible local capture API (the contract OpenCode Desktop's hex-client talks to).
-use crate::engine::{Dictation, Engine, Partial};
+use crate::engine::{Dictation, Engine};
 use axum::Json;
 use axum::extract::{Path as AxPath, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::convert::Infallible;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -100,7 +100,9 @@ pub fn write_endpoint(path: &Path, port: u16, token: &str) -> std::io::Result<()
         std::fs::create_dir_all(parent)?;
     }
     let value = json!({ "port": port, "token": token });
-    std::fs::write(path, serde_json::to_vec(&value).unwrap_or_default())
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec(&value).unwrap_or_default())?;
+    std::fs::rename(&tmp, path)
 }
 
 pub fn remove_endpoint(path: &Path) {
@@ -133,7 +135,11 @@ async fn capabilities(State(state): State<ApiState>, headers: HeaderMap) -> Resp
     if let Some(r) = check_auth(&state.inner, &headers) {
         return r;
     }
-    Json(json!({ "serviceCapture": true, "dictationPartials": true })).into_response()
+    Json(json!({
+        "serviceCapture": true,
+        "dictationPartials": state.inner.engine.supports_partials(),
+    }))
+    .into_response()
 }
 
 #[derive(Deserialize, Default)]
@@ -290,6 +296,3 @@ async fn partials(State(state): State<ApiState>, AxPath(id): AxPath<u64>, header
     });
     Sse::new(stream).into_response()
 }
-
-#[allow(dead_code)]
-fn _assert_value(_: Value) {}

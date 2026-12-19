@@ -1,4 +1,5 @@
 use opencode_voice_input_core::api::{self, ApiState};
+use opencode_voice_input_core::engine::speech_studio::SpeechStudioEngine;
 use opencode_voice_input_core::engine::stub::StubEngine;
 use serde_json::Value;
 use std::io::{BufRead, BufReader};
@@ -188,6 +189,20 @@ fn heartbeat_timeout_cancels_recording() {
         &serde_json::json!({ "source": "test", "partials": true }),
     );
     assert!(restarted.is_ok());
+}
+
+#[test]
+fn capabilities_report_partials_only_for_streaming_engine() {
+    let state = ApiState::new(Arc::new(SpeechStudioEngine::new("http://127.0.0.1:1")), "token");
+    let port = start_server(state);
+    let capabilities = read_json(
+        ureq::get(&format!("http://127.0.0.1:{port}/capabilities"))
+            .set("Authorization", "Bearer token")
+            .call()
+            .unwrap(),
+    );
+    assert_eq!(capabilities["serviceCapture"], true);
+    assert_eq!(capabilities["dictationPartials"], false);
 }
 
 #[test]

@@ -1,0 +1,29 @@
+name: Idea / Идея
+description: Suggest a feature or an improvement — предложите функцию или улучшение
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in any language - English, русский, ??. На любом языке.
+        [Search existing issues](https://github.com/timoncool/opencode-voice-input/issues?q=is%3Aissue) first - if the idea is there, add a ??. Сначала [поищите](https://github.com/timoncool/opencode-voice-input/issues?q=is%3Aissue): если идея уже есть, поставьте ??.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do? / Что вы хотите сделать?
+      description: The task or the problem, not the solution yet. Сначала задача или неудобство - потом решение.
+      placeholder: "I dictate long prompts and would like the recognized text to be edited before sending."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could opencode-voice-input help? / Как это можно сделать?
+      placeholder: "A preview panel with buttons Send, Copy and Discard."
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples or screenshots / Примеры или скриншоты
+      description: How other programs do it, mockups, links. Как это сделано в других программах, макеты, ссылки.

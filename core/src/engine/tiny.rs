@@ -5,14 +5,16 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tinyasr::{Event, Files, Models, Options, Session, Word};
 
-/// TinyASR's `Models` is used by one dictation session at a time (the HTTP layer
-/// allows only one active dictation), so sharing it behind an Arc is sound.
+/// TinyASR's `Models` is used by one dictation session at a time: the HTTP layer
+/// allows one active dictation, and `serial` keeps a cancelled dictation thread
+/// that is still finishing from overlapping with the next one.
 struct SharedModels(Models);
 unsafe impl Send for SharedModels {}
 unsafe impl Sync for SharedModels {}
 
 pub struct TinyAsrEngine {
     models: Arc<SharedModels>,
+    serial: Arc<Mutex<()>>,
     language: String,
     chunk_samples: usize,
 }
@@ -25,6 +27,13 @@ impl TinyAsrEngine {
             .map_err(|e| anyhow::anyhow!("cannot read model {}: {e}", paths.vad.display()))?;
         let mut models = Models::load(Files { asr: &asr, vad: &vad })
             .map_err(|e| anyhow::anyhow!("tinyasr: {e}"))?;
+        let languages = models.langs();
+        if !languages.iter().any(|l| l.eq_ignore_ascii_case(language)) {
+            anyhow::bail!(
+                "tinyasr model has no language `{language}` (available: {})",
+                languages.join(", ")
+            );
+        }
         let threads = std::thread::available_parallelism()
             .map(|n| n.get().min(16))
             .unwrap_or(4);
@@ -32,6 +41,7 @@ impl TinyAsrEngine {
         let chunk_samples = ((models.chunk_ms() as usize) * 16).max(1600);
         Ok(Self {
             models: Arc::new(SharedModels(models)),
+            serial: Arc::new(Mutex::new(())),
             language: language.to_string(),
             chunk_samples,
         })
@@ -43,20 +53,17 @@ impl Engine for TinyAsrEngine {
         "tinyasr"
     }
 
+    fn supports_partials(&self) -> bool {
+        true
+    }
+
     fn start(&self) -> Result<Box<dyn Dictation>, String> {
-        let languages = self.models.0.langs();
-        if !languages.iter().any(|l| l.eq_ignore_ascii_case(&self.language)) {
-            return Err(format!(
-                "tinyasr model has no language `{}` (available: {})",
-                self.language,
-                languages.join(", ")
-            ));
-        }
         let models = self.models.clone();
+        let serial = self.serial.clone();
         let language = self.language.clone();
         let chunk_samples = self.chunk_samples;
         Job::spawn(move |partial: Arc<Mutex<Partial>>, stop: &std::sync::mpsc::Receiver<()>| {
-            run_dictation(&models.0, &language, chunk_samples, &partial, stop)
+            run_dictation(&models.0, &serial, &language, chunk_samples, &partial, stop)
         })
     }
 }
@@ -96,11 +103,13 @@ fn snapshot(committed: &[Word], tentative: &str) -> Partial {
 
 fn run_dictation(
     models: &Models,
+    serial: &Mutex<()>,
     language: &str,
     chunk_samples: usize,
     partial: &Mutex<Partial>,
     stop: &std::sync::mpsc::Receiver<()>,
 ) -> Result<String, String> {
+    let _serial = serial.lock().unwrap_or_else(|e| e.into_inner());
     let started = std::time::Instant::now();
     let mut options = Options::default();
     options.start_lang = language.to_string();

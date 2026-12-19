@@ -21,6 +21,9 @@ pub trait Dictation: Send + Sync {
 
 pub trait Engine: Send + Sync {
     fn name(&self) -> &'static str;
+    fn supports_partials(&self) -> bool {
+        false
+    }
     fn start(&self) -> Result<Box<dyn Dictation>, String>;
 }
 

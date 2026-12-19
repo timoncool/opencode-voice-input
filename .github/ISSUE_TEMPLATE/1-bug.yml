@@ -1,0 +1,89 @@
+name: Bug report / Ошибка
+description: Something is broken or works wrong — что-то сломалось или работает не так
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report! Write in any language - English, русский, ??.
+        Спасибо, что сообщаете! Пишите на любом языке.
+
+        - Please check that you have the [latest version](https://github.com/timoncool/opencode-voice-input/releases/latest) - many problems are already fixed. Проверьте, что у вас [последняя версия](https://github.com/timoncool/opencode-voice-input/releases/latest).
+        - [Search existing issues](https://github.com/timoncool/opencode-voice-input/issues?q=is%3Aissue) - if yours is there, add a ?? or a comment. Поищите в [существующих](https://github.com/timoncool/opencode-voice-input/issues?q=is%3Aissue).
+        - One problem per report. Одна проблема - один отчёт.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Что случилось?
+      description: Copy the exact error text from the notification or the log, if there was one. Если было сообщение об ошибке, скопируйте его точный текст.
+      placeholder: |
+        Pressing Ctrl+Shift+M in Desktop does nothing, and the log says:
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Как повторить
+      placeholder: |
+        1. Open OpenCode Desktop
+        2. Press Ctrl+Shift+M
+        3. Say a sentence and press Ctrl+Shift+M again
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / Что ожидали?
+  - type: input
+    id: version
+    attributes:
+      label: opencode-voice-input version / Версия
+      description: "`opencode-voice-input-core --version` and the plugin entry from `opencode plugin list` / `opencode-voice-input-core --version` и строка плагина из `opencode plugin list`"
+      placeholder: "core 0.2.0, plugin 4df75c8"
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does it happen? / Где проявляется?
+      options:
+        - OpenCode Desktop (mic button)
+        - OpenCode Desktop (Ctrl+Shift+M)
+        - OpenCode TUI (/voice)
+        - Core CLI (models install / serve)
+        - Other / Другое
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine / Движок
+      options:
+        - TinyASR (default)
+        - Speech Studio (GigaAM)
+        - Not sure / Не знаю
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: System / Система
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Logs / Логи
+      description: |
+        OpenCode log: `%USERPROFILE%\.local\share\opencode\log\opencode.log` (lines mentioning `opencode-voice-input`).
+        Core errors: run `%LOCALAPPDATA%\opencode-voice-input\bin\opencode-voice-input-core.exe serve` in a terminal.
+        Debug log: `%USERPROFILE%\.config\opencode\opencode.json` (remove any API keys before pasting).
+        Лог OpenCode: `%USERPROFILE%\.local\share\opencode\log\opencode.log` (строки про `opencode-voice-input`).
+        Ошибки ядра: запустите `%LOCALAPPDATA%\opencode-voice-input\bin\opencode-voice-input-core.exe serve` в терминале.
+      render: shell
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots or files / Скриншоты или файлы
+      description: Drag images or the log file here. Перетащите сюда картинки или файл лога.

@@ -22,7 +22,6 @@ pub fn resample_to_16k(samples: &[f32], rate: u32) -> Vec<f32> {
 pub struct Capture {
     _stream: cpal::Stream,
     pub rx: Receiver<Vec<f32>>,
-    pub rate: u32,
 }
 
 pub fn start() -> Result<Capture, String> {
@@ -63,5 +62,5 @@ pub fn start() -> Result<Capture, String> {
     }
     .map_err(|e| format!("cannot open the microphone: {e}"))?;
     stream.play().map_err(|e| format!("cannot start the microphone: {e}"))?;
-    Ok(Capture { _stream: stream, rx, rate })
+    Ok(Capture { _stream: stream, rx })
 }

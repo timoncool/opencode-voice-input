@@ -28,6 +28,10 @@ impl Engine for StubEngine {
         "stub"
     }
 
+    fn supports_partials(&self) -> bool {
+        true
+    }
+
     fn start(&self) -> Result<Box<dyn Dictation>, String> {
         Ok(Box::new(StubDictation { started: Instant::now() }))
     }

@@ -54,7 +54,7 @@ pub fn transcribe(url: &str, samples: &[f32]) -> Result<String, String> {
     let endpoint = format!("{url}/v1/audio/transcriptions");
     let resp = ureq::post(&endpoint)
         .set("Content-Type", &format!("multipart/form-data; boundary={boundary}"))
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(110))
         .send_bytes(&body)
         .map_err(|e| format!("speech-studio request failed: {e}"))?;
     let text = resp.into_string().map_err(|e| format!("speech-studio response: {e}"))?;

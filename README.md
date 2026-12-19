@@ -1,13 +1,72 @@
+<div align="center">
+
 # opencode-voice-input
 
-Local voice dictation for [OpenCode](https://opencode.ai): fast, smooth, fully on your machine.
+**Local voice dictation for [OpenCode](https://opencode.ai) — speak instead of typing. A native mic button and `Ctrl+Shift+M` in OpenCode Desktop, `/voice` in the TUI. Local ASR on your own machine: TinyASR by default, Speech Studio (GigaAM) as the engine; audio never leaves the computer.**
 
-- **Desktop**: the native mic button in the composer and `Ctrl+Shift+M` (toggle or hold-to-talk), with live text
-  above the composer. Works without installing Hex — a small companion exposes the same local capture API.
-- **TUI**: `/voice` (or `alt+v`) toggles recording; the recognized text is sent to the active session.
-- **Local ASR**: [TinyASR](https://github.com/dkaraush/tinyasr) (Telegram, INT4, ~32 MiB for `en-ru-uk`) by
-  default; **Speech Studio (GigaAM)** can be selected as the engine in the config.
-- **Choose the engine** in `%APPDATA%\opencode-voice-input\config.json`:
+[![License](https://img.shields.io/github/license/timoncool/opencode-voice-input?style=flat-square)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/timoncool/opencode-voice-input?style=flat-square)](https://github.com/timoncool/opencode-voice-input/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/timoncool/opencode-voice-input?include_prereleases&style=flat-square)](https://github.com/timoncool/opencode-voice-input/releases)
+[![Downloads](https://img.shields.io/github/downloads/timoncool/opencode-voice-input/total?style=flat-square)](https://github.com/timoncool/opencode-voice-input/releases)
+[![Last commit](https://img.shields.io/github/last-commit/timoncool/opencode-voice-input?style=flat-square)](https://github.com/timoncool/opencode-voice-input/commits)
+
+**English** · [Русский](README.ru.md)
+
+</div>
+
+## What it is
+
+**opencode-voice-input** is a small OpenCode plugin plus a Rust dictation daemon. Press a hotkey, speak, and the
+recognized text lands in your prompt. It works in both OpenCode surfaces:
+
+| Surface | How to dictate |
+|---|---|
+| **OpenCode Desktop** | The built-in mic button in the composer, or `Ctrl+Shift+M` — tap to toggle, hold to talk. Live text appears above the composer. |
+| **OpenCode TUI** | `/voice` or `alt+v` — the first press records, the second finishes and sends the text to the active session. A `● rec` indicator with live text sits in the prompt footer while recording. |
+
+Desktop's dictation expects a local capture service in the shape of the Hex API. You do **not** need to install
+Hex: the daemon speaks the same contract and announces itself through `%APPDATA%\hex\local-api.json`, so the
+native mic button lights up on its own.
+
+## Features
+
+- **Two local engines, chosen in a config file**: [TinyASR](https://github.com/dkaraush/tinyasr) (default, INT4,
+  about 36 MB on disk, streaming partials) or [Speech Studio](https://github.com/timoncool/speech-studio) (GigaAM
+  through its local HTTP endpoint).
+- **Streaming partials** with TinyASR: committed words stay stable while the tail is re-decoded.
+- **Zero setup**: the plugin downloads the core binary from GitHub Releases and the model pack from Hugging Face
+  on first start, then launches the daemon.
+- **Loopback only**: the daemon binds `127.0.0.1` on an ephemeral port, requires a bearer token, and removes the
+  endpoint file on a graceful exit.
+- **No telemetry, no cloud keys.**
+
+## Requirements
+
+- Windows x64 (prebuilt core binary; other platforms report a clear error for now)
+- OpenCode v2.6 or newer (Desktop and/or TUI)
+- A working default microphone
+- For the `speech-studio` engine: a running Speech Studio with its local API on `http://127.0.0.1:8797`
+
+## Quick start
+
+```sh
+opencode plugin add github:timoncool/opencode-voice-input
+```
+
+Start (or restart) OpenCode. On the first start the plugin downloads:
+
+| What | Where |
+|---|---|
+| Core binary (`opencode-voice-input-core.exe`, GitHub Releases) | `%LOCALAPPDATA%\opencode-voice-input\bin\` |
+| TinyASR pack `en-ru-uk.tzf` and `silero_vad.onnx` (Hugging Face) | `%LOCALAPPDATA%\opencode-voice-input\models\` |
+| Configuration (created on first run) | `%APPDATA%\opencode-voice-input\config.json` |
+
+In Desktop the mic button appears once the daemon has written `%APPDATA%\hex\local-api.json`. If you installed the
+plugin while the app was already open, restart OpenCode Desktop.
+
+## Configuration
+
+`%APPDATA%\opencode-voice-input\config.json`:
 
 ```json
 {
@@ -18,35 +77,101 @@ Local voice dictation for [OpenCode](https://opencode.ai): fast, smooth, fully o
 }
 ```
 
-Set `"engine": "speech-studio"` to transcribe via a running [Speech Studio](https://github.com/timoncool/speech-studio)
-local endpoint (`POST /v1/audio/transcriptions` on `127.0.0.1:8797`).
+| Key | Values | Notes |
+|---|---|---|
+| `engine` | `"tinyasr"` or `"speech-studio"` | Which recognizer handles dictation. |
+| `language` | `"ru"`, `"en"`, `"uk"` | TinyASR session language; must be available in the loaded pack. |
+| `tinyasr.pack` | `"en-ru-uk"` | Model pack name downloaded from Hugging Face. |
+| `speechStudio.url` | `"http://127.0.0.1:8797"` | Base URL of Speech Studio's local API; `/v1/audio/transcriptions` is appended. |
 
-## Install
+The config is read when the daemon starts. After changing it, stop `opencode-voice-input-core.exe` (or restart
+OpenCode) so the daemon starts again with the new settings.
+
+Environment overrides: `OVI_CONFIG`, `OVI_MODELS`, `OVI_ENDPOINT`, `OVI_BIN`, `OVI_BIN_DIR`.
+
+## Engines
+
+| Engine | How it recognizes | Partials | Notes |
+|---|---|---|---|
+| `tinyasr` (default) | In-process TinyASR, INT4 Zipformer pack `en-ru-uk` (about 36 MB `.tzf` + Silero VAD), up to 16 threads | Yes | Streaming partials and a final re-decode; fully local. |
+| `speech-studio` | Multipart WAV upload to the Speech Studio local API (`POST /v1/audio/transcriptions`) | No | Speech Studio should be running locally; the transcript arrives when recording stops. |
+
+## CLI
+
+The plugin runs the core for you; these commands are for diagnostics and manual use:
 
 ```sh
-opencode plugin add github:timoncool/opencode-voice-input
+opencode-voice-input-core models list      # show model paths and whether each file is installed
+opencode-voice-input-core models install   # download the TinyASR pack and VAD from Hugging Face
+opencode-voice-input-core print-config      # print the effective config and paths
+opencode-voice-input-core serve             # run the dictation daemon
+opencode-voice-input-core --version
 ```
 
-First start downloads the core binary (GitHub Releases) and the TinyASR model pack from
-[Hugging Face](https://huggingface.co/TelegramMessenger/TinyASR) into `%LOCALAPPDATA%\opencode-voice-input\models`.
-Manual CLI (optional):
+## How it works
 
-```sh
-opencode-voice-input-core models install   # or: models list
-opencode-voice-input-core print-config
-opencode-voice-input-core serve            # run the dictation daemon
+```text
+OpenCode Desktop ──(mic button / Ctrl+Shift+M)──┐
+                                                  ▼
+OpenCode TUI (/voice) ── plugin/src/core.ts ── HTTP 127.0.0.1:<port>, Bearer token
+                                                  │
+                                                  ▼
+                          opencode-voice-input-core serve  (Rust daemon)
+                          ├─ cpal microphone capture → 16 kHz mono f32
+                          ├─ TinyASR session  or  Speech Studio /v1/audio/transcriptions
+                          └─ writes %APPDATA%\hex\local-api.json  {port, token}
 ```
 
-The daemon listens on `127.0.0.1:<ephemeral>` with a bearer token and writes `%APPDATA%\hex\local-api.json`
-(token removed on exit). OpenCode Desktop's built-in dictation discovers it automatically. Config lives at
-`%APPDATA%\opencode-voice-input\config.json`. Environment overrides: `OVI_CONFIG`, `OVI_MODELS`, `OVI_ENDPOINT`,
-`OVI_BIN`, `OVI_BIN_DIR`.
+- `GET  /capabilities` → `{ "serviceCapture": true, "dictationPartials": <engine supports partials> }`
+- `POST /dictations` `{ "source", "partials" }` → `{ "id", "ownerToken" }`
+- `POST /dictations/{id}/heartbeat` (every 3 s; the daemon cancels the recording after 10 s without one)
+- `GET  /dictations/{id}/partials` → Server-Sent Events with `data: {"stable":"...","tentative":"..."}`
+- `POST /dictations/{id}/finish` → `{ "transcript": "..." }`
+- `POST /dictations/{id}/cancel`
+- `POST /dictations/{id}/*` requires the `x-hex-dictation-token` owner header; every request requires
+  `Authorization: Bearer <token>`.
+
+The daemon is started by the plugin when OpenCode loads and stays in memory (models loaded, microphone idle) until
+the process is stopped. It is not an agent and does not call any LLM. There is no Windows auto-start entry: starting
+OpenCode starts the plugin, which starts the daemon if it is not already answering.
 
 ## Privacy
 
-Audio never leaves the machine: recording and inference are local. Network is used only to download the core
-binary and the model files, and (with the `speech-studio` engine) to talk to your local Speech Studio.
+Audio never leaves the machine: recording and inference are local. The network is used only to download the core
+binary and the model files, and — with the `speech-studio` engine — to talk to your own local Speech Studio.
+
+## Troubleshooting
+
+- **No mic button in Desktop** — make sure the daemon is running and `%APPDATA%\hex\local-api.json` exists, then
+  restart OpenCode Desktop.
+- **`core did not start`** — run `%LOCALAPPDATA%\opencode-voice-input\bin\opencode-voice-input-core.exe serve` in a
+  terminal to see the error (missing model, microphone, or config).
+- **Engine change had no effect** — the config is read at daemon start; stop `opencode-voice-input-core.exe` and let
+  OpenCode start it again.
+- **Plugin does not pick up a new release** — OpenCode caches GitHub-installed plugins; re-run
+  `opencode plugin add github:timoncool/opencode-voice-input`. The core binary next to it is only downloaded when
+  missing.
+
+## Support the author
+
+I build open-source software and do AI research — most of what I make is freely available. Donations let me build
+and research more.
+
+**[All the ways to support](DONATE.md)** | **[dalink.to/nerual_dreming](https://dalink.to/nerual_dreming)** | **[boosty.to/neuro_art](https://boosty.to/neuro_art)**
+
+- **BTC:** `1E7dHL22RpyhJGVpcvKdbyZgksSYkYeEBC`
+- **ETH (ERC20):** `0xb5db65adf478983186d4897ba92fe2c25c594a0c`
+- **USDT (TRC20):** `TQST9Lp2TjK6FiVkn4fwfGUee7NmkxEE7C`
 
 ## License
 
-GPL-3.0-or-later (the core links [TinyASR](https://github.com/dkaraush/tinyasr), which is GPL-3.0-or-later).
+[GPL-3.0-or-later](LICENSE). The core links [TinyASR](https://github.com/dkaraush/tinyasr), which is
+GPL-3.0-or-later.
+
+| Component | License |
+|---|---|
+| opencode-voice-input core and plugin | GPL-3.0-or-later |
+| tinyasr crate and TinyASR `en-ru-uk` model pack | GPL-3.0-or-later |
+| Silero VAD (`silero_vad.onnx`) | MIT |
+
+<sub>voice dictation · speech to text · OpenCode plugin · TinyASR · GigaAM · Speech Studio · local ASR · offline · open source · Windows</sub>

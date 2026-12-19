@@ -1,5 +1,7 @@
 use anyhow::{Context, Result, anyhow};
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModelPaths {
@@ -15,7 +17,6 @@ pub fn model_paths(dir: &Path, pack: &str) -> ModelPaths {
 }
 
 pub fn gunzip_bytes(data: &[u8]) -> Result<Vec<u8>> {
-    use std::io::Read;
     let mut decoder = flate2::read::GzDecoder::new(data);
     let mut out = Vec::new();
     decoder.read_to_end(&mut out).context("not a valid gzip stream")?;
@@ -27,14 +28,22 @@ pub fn url_for(file: &str) -> String {
 }
 
 pub fn fetch_url(url: &str) -> Result<Vec<u8>> {
-    let resp = ureq::get(url).call().map_err(|e| anyhow!("cannot download {url}: {e}"))?;
+    let resp = ureq::get(url)
+        .timeout(Duration::from_secs(300))
+        .call()
+        .map_err(|e| anyhow!("cannot download {url}: {e}"))?;
     let mut buf = Vec::new();
-    use std::io::Read;
     resp.into_reader().read_to_end(&mut buf).with_context(|| format!("cannot read {url}"))?;
     Ok(buf)
 }
 
-pub fn install_with(dir: &Path, pack: &str, fetch: impl Fn(&str) -> Result<Vec<u8>>) -> Result<ModelPaths> {
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    let tmp = path.with_extension("part");
+    std::fs::write(&tmp, bytes).with_context(|| format!("cannot write {}", tmp.display()))?;
+    std::fs::rename(&tmp, path).with_context(|| format!("cannot write {}", path.display()))
+}
+
+pub fn install_with(dir: &Path, pack: &str, mut fetch: impl FnMut(&str) -> Result<Vec<u8>>) -> Result<ModelPaths> {
     let paths = model_paths(dir, pack);
     if paths.asr.is_file() && paths.vad.is_file() {
         return Ok(paths);
@@ -44,13 +53,13 @@ pub fn install_with(dir: &Path, pack: &str, fetch: impl Fn(&str) -> Result<Vec<u
         let url = url_for(&format!("{pack}.tzf.gz"));
         let gz = fetch(&url)?;
         let raw = gunzip_bytes(&gz).with_context(|| format!("bad gzip from {url}"))?;
-        std::fs::write(&paths.asr, raw).with_context(|| format!("cannot write {}", paths.asr.display()))?;
+        write_atomic(&paths.asr, &raw)?;
     }
     if !paths.vad.is_file() {
         let url = url_for("silero_vad.onnx.gz");
         let gz = fetch(&url)?;
         let raw = gunzip_bytes(&gz).with_context(|| format!("bad gzip from {url}"))?;
-        std::fs::write(&paths.vad, raw).with_context(|| format!("cannot write {}", paths.vad.display()))?;
+        write_atomic(&paths.vad, &raw)?;
     }
     Ok(paths)
 }

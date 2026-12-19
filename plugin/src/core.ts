@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
@@ -116,6 +116,9 @@ export function runCore(coreBin: string, args: string[]): Promise<void> {
 export async function ensureCore(env: NodeJS.ProcessEnv = process.env): Promise<string> {
   const existing = findCoreBin(env)
   if (existing) return existing
+  if (process.platform !== "win32") {
+    throw new Error(`no prebuilt core for ${process.platform} — only Windows x64 is published`)
+  }
   const dir = defaultBinDir(env)
   mkdirSync(dir, { recursive: true })
   const destination = join(dir, binExeName())
@@ -123,7 +126,9 @@ export async function ensureCore(env: NodeJS.ProcessEnv = process.env): Promise<
   if (!response.ok) {
     throw new Error(`cannot download core binary: HTTP ${response.status} from ${RELEASE_URL}`)
   }
-  writeFileSync(destination, Buffer.from(await response.arrayBuffer()))
+  const temp = `${destination}.part`
+  writeFileSync(temp, Buffer.from(await response.arrayBuffer()))
+  renameSync(temp, destination)
   return destination
 }
 
