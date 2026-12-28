@@ -14,15 +14,20 @@ permissions:
 
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable-x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+      - name: Install ALSA headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Build workspace
         run: cargo build --workspace
       - name: Test workspace
@@ -31,4 +36,4 @@ jobs:
         with:
           node-version: 24
       - name: Test plugin helpers
-        run: node --test plugin/test/core.test.ts
+        run: node --test plugin/test/core.test.ts plugin/test/hold.test.ts

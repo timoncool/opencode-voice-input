@@ -30,7 +30,7 @@ recognized text lands in your prompt. It works in both OpenCode surfaces:
 | Surface | How to dictate |
 |---|---|
 | **OpenCode Desktop** | The built-in mic button in the composer, or `Ctrl+Shift+M` — tap to toggle, hold to talk. Live text appears above the composer. |
-| **OpenCode TUI** | `/voice` or `alt+v` — the first press records, the second finishes and sends the text to the active session. A `● rec` indicator with live text sits in the prompt footer while recording. |
+| **OpenCode TUI** | `/voice` or `alt+v` — the first press records, the second finishes and sends the text to the active session. While recording, a green dot with live text sits in the prompt footer. A red dot means an error, such as a silent microphone. Or hold the space bar: the words appear in the prompt as you speak, releasing the key ends the recording, and nothing is sent. |
 
 Desktop's dictation expects a local capture service in the shape of the Hex API. You do **not** need to install
 Hex: the daemon speaks the same contract and announces itself through `%APPDATA%\hex\local-api.json`, so the
@@ -50,9 +50,12 @@ native mic button lights up on its own.
 
 ## Requirements
 
-- Windows x64 (prebuilt core binary; other platforms report a clear error for now)
+- Windows x64, macOS on Apple Silicon, or Linux x64 (prebuilt core binaries). Elsewhere, build the core with
+  `cargo build --release` and point `OVI_BIN` at it.
+- On macOS, microphone access for your terminal (System Settings > Privacy & Security > Microphone)
 - OpenCode v2.6 or newer (Desktop and/or TUI)
 - A working default microphone
+- On Linux, the ALSA library (`libasound2`)
 - For the `speech-studio` engine: a running Speech Studio with its local API on `http://127.0.0.1:8797`
 
 ## Quick start
@@ -69,6 +72,9 @@ Start (or restart) OpenCode. On the first start the plugin downloads:
 | TinyASR pack `en-ru-uk.tzf` and `silero_vad.onnx` (Hugging Face) | `%LOCALAPPDATA%\opencode-voice-input\models\` |
 | Configuration (created on first run) | `%APPDATA%\opencode-voice-input\config.json` |
 
+These are the Windows locations. On macOS all of them are under `~/Library/Application Support/`, on Linux under
+`$XDG_DATA_HOME` (`~/.local/share/` by default), with the same subfolders, and the binary has no `.exe`.
+
 In Desktop the mic button appears once the daemon has written `%APPDATA%\hex\local-api.json`. If you installed the
 plugin while the app was already open, restart OpenCode Desktop.
 
@@ -79,7 +85,7 @@ plugin while the app was already open, restart OpenCode Desktop.
 ```json
 {
   "engine": "tinyasr",
-  "language": "ru",
+  "language": "auto",
   "tinyasr": { "pack": "en-ru-uk" },
   "speechStudio": { "url": "http://127.0.0.1:8797" }
 }
@@ -88,14 +94,35 @@ plugin while the app was already open, restart OpenCode Desktop.
 | Key | Values | Notes |
 |---|---|---|
 | `engine` | `"tinyasr"` or `"speech-studio"` | Which recognizer handles dictation. |
-| `language` | `"ru"`, `"en"`, `"uk"` | TinyASR session language; must be available in the loaded pack. |
-| `tinyasr.pack` | `"en-ru-uk"` | Model pack name downloaded from Hugging Face. |
+| `language` | `"auto"` (default), `"auto,de"`, `"en"`, `"ru,en"` | Languages to listen for, see [Languages](#languages). |
+| `tinyasr.pack` | `"en-ru-uk"` | Preferred model pack. Other packs are added when `language` needs them. |
 | `speechStudio.url` | `"http://127.0.0.1:8797"` | Base URL of Speech Studio's local API; `/v1/audio/transcriptions` is appended. |
 
-The config is read when the daemon starts. After changing it, stop `opencode-voice-input-core.exe` (or restart
-OpenCode) so the daemon starts again with the new settings.
+The config is read when the daemon starts. After changing it, stop `opencode-voice-input-core.exe`. An open OpenCode
+starts it again within 20 seconds and downloads the packs it needs.
+
+To turn off the space bar in the TUI, set the plugin option `holdToTalk` to `false`:
+
+```json
+{ "package": "github:timoncool/opencode-voice-input", "options": { "holdToTalk": false } }
+```
 
 Environment overrides: `OVI_CONFIG`, `OVI_MODELS`, `OVI_ENDPOINT`, `OVI_BIN`, `OVI_BIN_DIR`.
+
+## Languages
+
+`auto` means English plus the languages of your system. Add others after it, such as `"auto,de"`, or leave `auto` out to
+listen only to the languages you list. TinyASR knows more than 70 of them, in 38 packs of 30 to 40 MB, named by
+[language codes](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models).
+
+The plugin downloads only the packs it needs. When the languages are in different packs, a 4 MB model listens to the
+first second of speech and picks the pack. The first words then appear about half a second later, and each extra pack
+takes about 80 MB of memory.
+
+- One recording is in one language, unless all its languages are in the same pack.
+- Russian and Ukrainian are easily confused, so `auto` takes only the one that is higher in the system settings.
+- Some packs have variants, such as `zh-Hans` and `zh-Hant`. If the wrong one is used, list yours: `"auto,zh-Hant"`.
+- Tested on synthesized speech: English, Russian, German, French, Spanish, Japanese and Chinese.
 
 ## Engines
 
@@ -110,7 +137,7 @@ The plugin runs the core for you; these commands are for diagnostics and manual 
 
 ```sh
 opencode-voice-input-core models list      # show model paths and whether each file is installed
-opencode-voice-input-core models install   # download the TinyASR pack and VAD from Hugging Face
+opencode-voice-input-core models install   # download the packs for your languages
 opencode-voice-input-core print-config      # print the effective config and paths
 opencode-voice-input-core serve             # run the dictation daemon
 opencode-voice-input-core --version
@@ -136,11 +163,14 @@ OpenCode TUI (/voice) ── plugin/src/core.ts ── HTTP 127.0.0.1:<port>, Be
 - `GET  /dictations/{id}/partials` → Server-Sent Events with `data: {"stable":"...","tentative":"..."}`
 - `POST /dictations/{id}/finish` → `{ "transcript": "..." }`
 - `POST /dictations/{id}/cancel`
+- In the partials, `ready` turns true once the microphone delivers sound. Hex does not send it.
 - `POST /dictations/{id}/*` requires the `x-hex-dictation-token` owner header; every request requires
   `Authorization: Bearer <token>`.
 
-The daemon is started by the plugin when OpenCode loads and stays in memory (models loaded, microphone idle) until
-the process is stopped. It is not an agent and does not call any LLM. There is no Windows auto-start entry: starting
+The daemon is started by the plugin when OpenCode loads and stays in memory (models loaded, microphone idle) while
+OpenCode needs it, and exits a minute later. For the TUI that is as long as its window is open. For Desktop it is as
+long as OpenCode's background service runs, which can outlive the window. If you only use the TUI, list the plugin in
+`cli.json` and not in `opencode.json`. Started by hand, `serve` runs until it is stopped. It is not an agent and does not call any LLM. There is no Windows auto-start entry: starting
 OpenCode starts the plugin, which starts the daemon if it is not already answering.
 
 ## Privacy

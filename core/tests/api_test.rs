@@ -213,7 +213,35 @@ fn endpoint_file_roundtrip() {
     let value: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(value["port"], 4567);
     assert_eq!(value["token"], "tok");
-    api::remove_endpoint(&file);
+    api::remove_endpoint(&file, "tok");
     assert!(!file.exists());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn idle_resolves_only_after_requests_stop() {
+    let state = ApiState::new(Arc::new(StubEngine), "test-token");
+    let port = start_server(state.clone());
+    let calls = std::thread::spawn(move || {
+        for _ in 0..4 {
+            std::thread::sleep(Duration::from_millis(150));
+            let url = format!("http://127.0.0.1:{port}/capabilities");
+            ureq::get(&url).set("Authorization", "Bearer test-token").call().unwrap();
+        }
+        std::time::Instant::now()
+    });
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(state.idle(Duration::from_millis(400)));
+    let ended = std::time::Instant::now();
+    assert!(ended - calls.join().unwrap() >= Duration::from_millis(350));
+}
+
+#[test]
+fn endpoint_of_another_daemon_is_kept() {
+    let path = std::env::temp_dir().join(format!("ovi-endpoint-{}.json", std::process::id()));
+    api::write_endpoint(&path, 1, "new-daemon").unwrap();
+    api::remove_endpoint(&path, "old-daemon");
+    assert!(path.exists());
+    api::remove_endpoint(&path, "new-daemon");
+    assert!(!path.exists());
 }

@@ -10,9 +10,9 @@ struct StubDictation {
 impl Dictation for StubDictation {
     fn partial(&self) -> Partial {
         if self.started.elapsed().as_millis() < 400 {
-            Partial { stable: "hello".into(), tentative: String::new() }
+            Partial { stable: "hello".into(), tentative: String::new(), ready: true }
         } else {
-            Partial { stable: "hello".into(), tentative: "world".into() }
+            Partial { stable: "hello".into(), tentative: "world".into(), ready: true }
         }
     }
 

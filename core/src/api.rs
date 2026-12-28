@@ -10,6 +10,7 @@ use axum::Router;
 use serde::Deserialize;
 use serde_json::json;
 use std::convert::Infallible;
+use std::io::Write;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,6 +28,7 @@ struct Inner {
     active: Mutex<Option<Active>>,
     heartbeat_timeout: Duration,
     next_id: Mutex<u64>,
+    last_request: Mutex<Instant>,
 }
 
 struct Active {
@@ -51,12 +53,24 @@ impl ApiState {
                 active: Mutex::new(None),
                 heartbeat_timeout,
                 next_id: Mutex::new(0),
+                last_request: Mutex::new(Instant::now()),
             }),
         }
     }
 
     pub fn token(&self) -> &str {
         &self.inner.token
+    }
+
+    /// Resolves once no client has called for `limit`. OpenCode calls regularly while it is open.
+    pub async fn idle(&self, limit: Duration) {
+        loop {
+            let quiet = self.inner.last_request.lock().unwrap_or_else(|e| e.into_inner()).elapsed();
+            if quiet >= limit {
+                return;
+            }
+            tokio::time::sleep(limit - quiet).await;
+        }
     }
 
     /// Cancels a dictation whose heartbeat stopped arriving.
@@ -99,14 +113,23 @@ pub fn write_endpoint(path: &Path, port: u16, token: &str) -> std::io::Result<()
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let value = json!({ "port": port, "token": token });
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec(&value).unwrap_or_default())?;
+    let value = json!({ "port": port, "token": token, "pid": std::process::id() });
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    // The file holds the bearer token: on Unix only the owner may read it.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(&tmp)?.write_all(&serde_json::to_vec(&value).unwrap_or_default())?;
     std::fs::rename(&tmp, path)
 }
 
-pub fn remove_endpoint(path: &Path) {
-    let _ = std::fs::remove_file(path);
+/// Removes the endpoint file unless another daemon has replaced it with its own.
+pub fn remove_endpoint(path: &Path, token: &str) {
+    let ours = std::fs::read_to_string(path).is_ok_and(|text| text.contains(token));
+    if ours {
+        let _ = std::fs::remove_file(path);
+    }
 }
 
 fn err(status: StatusCode, code: &str, message: &str) -> Response {
@@ -121,6 +144,7 @@ fn check_auth(inner: &Inner, headers: &HeaderMap) -> Option<Response> {
         .map(|token| token == inner.token)
         .unwrap_or(false);
     if ok {
+        *inner.last_request.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
         None
     } else {
         Some(err(StatusCode::UNAUTHORIZED, "unauthorized", "missing or invalid bearer token"))

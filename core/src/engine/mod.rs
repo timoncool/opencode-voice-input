@@ -11,6 +11,14 @@ pub mod tiny;
 pub struct Partial {
     pub stable: String,
     pub tentative: String,
+    /// The microphone delivers sound. A Bluetooth headset sends silence for up to a second after it is opened.
+    pub ready: bool,
+}
+
+fn mark_ready(partial: &Mutex<Partial>, samples: &[f32]) {
+    if samples.iter().any(|s| *s != 0.0) {
+        partial.lock().unwrap_or_else(|e| e.into_inner()).ready = true;
+    }
 }
 
 pub trait Dictation: Send + Sync {
