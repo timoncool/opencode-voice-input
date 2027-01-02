@@ -14,7 +14,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run the local dictation daemon; OpenCode Desktop finds it through %APPDATA%\hex\local-api.json
+    /// Run the local dictation daemon; OpenCode Desktop finds it through hex/local-api.json in the user data directory
     Serve,
     /// Print the effective configuration and paths
     PrintConfig,
@@ -44,6 +44,12 @@ fn main() {
     }
 }
 
+/// The packs for the configured languages.
+fn plan(cfg: &opencode_voice_input_core::config::Config) -> anyhow::Result<Vec<opencode_voice_input_core::languages::Pack>> {
+    let system: Vec<String> = sys_locale::get_locales().collect();
+    opencode_voice_input_core::languages::plan(&cfg.language, &cfg.tinyasr.pack, &system).map_err(anyhow::Error::msg)
+}
+
 fn build_engine(cfg: &opencode_voice_input_core::config::Config) -> anyhow::Result<Arc<dyn opencode_voice_input_core::engine::Engine>> {
     use opencode_voice_input_core::config;
     use opencode_voice_input_core::engine;
@@ -51,15 +57,20 @@ fn build_engine(cfg: &opencode_voice_input_core::config::Config) -> anyhow::Resu
     match cfg.engine.as_str() {
         "tinyasr" => {
             let dir = config::models_dir();
-            let paths = models::model_paths(&dir, &cfg.tinyasr.pack);
-            if !paths.asr.is_file() || !paths.vad.is_file() {
-                anyhow::bail!(
-                    "tinyasr model `{}` is not installed in {} — run: opencode-voice-input-core models install",
-                    cfg.tinyasr.pack,
-                    dir.display()
-                );
+            let language_id = models::language_id_path(&dir);
+            let mut packs = Vec::new();
+            for pack in plan(cfg)? {
+                let paths = models::model_paths(&dir, &pack.name);
+                if !paths.asr.is_file() || !paths.vad.is_file() {
+                    anyhow::bail!(
+                        "tinyasr model `{}` is not installed in {} — run: opencode-voice-input-core models install",
+                        pack.name,
+                        dir.display()
+                    );
+                }
+                packs.push((paths, pack.languages));
             }
-            let engine = engine::tiny::TinyAsrEngine::new(&paths, &cfg.language)?;
+            let engine = engine::tiny::TinyAsrEngine::new(&packs, &language_id)?;
             Ok(Arc::new(engine))
         }
         "speech-studio" => Ok(Arc::new(engine::speech_studio::SpeechStudioEngine::new(
@@ -67,6 +78,19 @@ fn build_engine(cfg: &opencode_voice_input_core::config::Config) -> anyhow::Resu
         ))),
         other => anyhow::bail!("unknown engine `{other}` in config (use \"tinyasr\" or \"speech-studio\")"),
     }
+}
+
+/// Ctrl+C, or SIGTERM on Unix, so that `kill` also removes the endpoint file.
+async fn stop_signal() {
+    #[cfg(unix)]
+    if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = term.recv() => {}
+        }
+        return;
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }
 
 fn run(cli: Cli) -> anyhow::Result<()> {
@@ -89,16 +113,28 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 let port = listener.local_addr()?.port();
                 api::write_endpoint(&endpoint, port, &token)?;
                 state.spawn_watchdog();
+                let clients = state.clone();
+                // Not an argument: a core that is already installed would refuse to start with one it does not know.
+                let idle_exit = std::env::var("OVI_IDLE_EXIT").ok().and_then(|seconds| seconds.parse().ok());
                 eprintln!(
                     "[OK] opencode-voice-input core listening on 127.0.0.1:{port} -> {}",
                     endpoint.display()
                 );
                 let served = axum::serve(listener, api::router(state))
-                    .with_graceful_shutdown(async {
-                        let _ = tokio::signal::ctrl_c().await;
+                    .with_graceful_shutdown(async move {
+                        let idle = async {
+                            match idle_exit {
+                                Some(seconds) => clients.idle(std::time::Duration::from_secs(seconds)).await,
+                                None => std::future::pending().await,
+                            }
+                        };
+                        tokio::select! {
+                            _ = stop_signal() => {}
+                            _ = idle => {}
+                        }
                     })
                     .await;
-                api::remove_endpoint(&endpoint);
+                api::remove_endpoint(&endpoint, &token);
                 served?;
                 Ok::<(), anyhow::Error>(())
             })
@@ -106,6 +142,9 @@ fn run(cli: Cli) -> anyhow::Result<()> {
         Command::PrintConfig => {
             let cfg = config::load_or_create()?;
             println!("{}", serde_json::to_string_pretty(&cfg)?);
+            for pack in plan(&cfg)? {
+                println!("pack: {} ({})", pack.name, pack.languages.join(", "));
+            }
             println!("config: {}", config::config_path().display());
             println!("models: {}", config::models_dir().display());
             println!("endpoint: {}", config::endpoint_path().display());
@@ -114,28 +153,34 @@ fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Models { command } => {
             let cfg = config::load_or_create()?;
             let dir = config::models_dir();
-            let paths = models::model_paths(&dir, &cfg.tinyasr.pack);
+            let packs = plan(&cfg)?;
+            let language_id = models::language_id_path(&dir);
+            let state = |path: &std::path::Path| if path.is_file() { "installed" } else { "missing" };
             match command {
                 ModelsCommand::List => {
                     println!("models dir: {}", dir.display());
-                    println!("pack: {}", cfg.tinyasr.pack);
-                    println!(
-                        "asr: {} ({})",
-                        paths.asr.display(),
-                        if paths.asr.is_file() { "installed" } else { "missing" }
-                    );
-                    println!(
-                        "vad: {} ({})",
-                        paths.vad.display(),
-                        if paths.vad.is_file() { "installed" } else { "missing" }
-                    );
+                    for pack in &packs {
+                        let paths = models::model_paths(&dir, &pack.name);
+                        println!("pack: {} ({})", pack.name, pack.languages.join(", "));
+                        println!("asr: {} ({})", paths.asr.display(), state(&paths.asr));
+                        println!("vad: {} ({})", paths.vad.display(), state(&paths.vad));
+                    }
+                    if packs.len() > 1 {
+                        println!("language id: {} ({})", language_id.display(), state(&language_id));
+                    }
                     Ok(())
                 }
                 ModelsCommand::Install => {
-                    eprintln!("downloading tinyasr pack `{}`...", cfg.tinyasr.pack);
-                    let installed = models::install(&dir, &cfg.tinyasr.pack)?;
-                    println!("asr: {}", installed.asr.display());
-                    println!("vad: {}", installed.vad.display());
+                    for pack in &packs {
+                        eprintln!("downloading tinyasr pack `{}`...", pack.name);
+                        let installed = models::install(&dir, &pack.name)?;
+                        println!("asr: {}", installed.asr.display());
+                        println!("vad: {}", installed.vad.display());
+                    }
+                    if packs.len() > 1 {
+                        models::install_language_id(&dir)?;
+                        println!("language id: {}", language_id.display());
+                    }
                     Ok(())
                 }
             }

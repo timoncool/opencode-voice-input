@@ -38,7 +38,7 @@ pub fn fetch_url(url: &str) -> Result<Vec<u8>> {
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let tmp = path.with_extension("part");
+    let tmp = path.with_extension(format!("{}.part", std::process::id()));
     std::fs::write(&tmp, bytes).with_context(|| format!("cannot write {}", tmp.display()))?;
     std::fs::rename(&tmp, path).with_context(|| format!("cannot write {}", path.display()))
 }
@@ -66,4 +66,19 @@ pub fn install_with(dir: &Path, pack: &str, mut fetch: impl FnMut(&str) -> Resul
 
 pub fn install(dir: &Path, pack: &str) -> Result<ModelPaths> {
     install_with(dir, pack, fetch_url)
+}
+
+/// The model that tells languages apart when they are in different packs.
+pub fn language_id_path(dir: &Path) -> PathBuf {
+    dir.join("tinylid.bin")
+}
+
+pub fn install_language_id(dir: &Path) -> Result<()> {
+    let path = language_id_path(dir);
+    if path.is_file() {
+        return Ok(());
+    }
+    let url = url_for("tinylid.bin.gz");
+    let raw = gunzip_bytes(&fetch_url(&url)?).with_context(|| format!("bad gzip from {url}"))?;
+    write_atomic(&path, &raw)
 }

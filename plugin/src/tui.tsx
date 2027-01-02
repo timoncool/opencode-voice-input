@@ -1,6 +1,11 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { Show, createSignal } from "solid-js"
-import { ensureCore, ensureDaemon, startDictation, type Recording } from "./core.ts"
+import { keepDaemon, readyDaemon, startDictation, type Partial, type Recording } from "./core.ts"
+import { RELEASE_MS, createHoldDetector, createLiveText, type PromptInput } from "./hold.ts"
+
+const SILENCE_MS = 4000
+
+type KeyPress = { name: string; ctrl: boolean; meta: boolean; shift: boolean; preventDefault(): void }
 
 export default Plugin.define({
   id: "opencode-voice-input",
@@ -10,6 +15,35 @@ export default Plugin.define({
     let active: Recording | null = null
     let activeSession: string | undefined
     let busy = false
+    const [holding, setHolding] = createSignal(false)
+    const [ready, setReady] = createSignal(false)
+    const [failure, setFailure] = createSignal("")
+
+    const fail = (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error)
+      setFailure(message)
+      notify(message, "error")
+    }
+
+    // Without permission, or with a broken microphone, the system delivers silence instead of an error.
+    let silence: ReturnType<typeof setTimeout> | undefined
+    const watchMicrophone = (partial: Partial) => {
+      setReady(partial.ready)
+      if (partial.ready) {
+        clearTimeout(silence)
+        silence = undefined
+        setFailure("")
+      } else {
+        silence ??= setTimeout(() => fail("No sound from the microphone. Check that it works and is allowed"), SILENCE_MS)
+      }
+    }
+    const stopWatching = () => {
+      clearTimeout(silence)
+      silence = undefined
+    }
+    let release: ReturnType<typeof setTimeout> | undefined
+    let keyUp = () => {}
+    let disposed = false
 
     const notify = (message: string, variant: "info" | "success" | "warning" | "error" = "info") => {
       context.ui.toast.show({ title: "Voice input", message, variant })
@@ -25,6 +59,7 @@ export default Plugin.define({
           active = null
           activeSession = undefined
           setRecording(false)
+          stopWatching()
           setLive("")
           try {
             const text = await current.finish()
@@ -38,40 +73,108 @@ export default Plugin.define({
             }
             await context.client.session.prompt({ sessionID, text })
           } catch (error) {
-            notify(error instanceof Error ? error.message : String(error), "error")
+            fail(error)
           }
           return
         }
 
-        const sessionID = context.ui.tabs.list().find((tab) => tab.active)?.sessionID
+        // Not `ui.tabs`: that list is empty when session tabs are turned off.
+        const route = context.ui.router.current()
+        const sessionID = route.type === "session" ? route.sessionID : undefined
         if (!sessionID) {
           notify("Open a session first", "warning")
           return
         }
         try {
-          const coreBin = await ensureCore()
-          const ep = await ensureDaemon(coreBin)
+          const ep = await readyDaemon()
+          setFailure("")
+          setReady(false)
           const started = await startDictation(ep, (partial) => {
+            watchMicrophone(partial)
             const text = `${partial.stable} ${partial.tentative}`.trim()
             setLive(text)
           })
+          if (disposed) return started.cancel()
           active = started
           activeSession = sessionID
           setRecording(true)
           notify("Listening — press the shortcut again to finish", "info")
         } catch (error) {
-          notify(error instanceof Error ? error.message : String(error), "error")
+          fail(error)
         }
       } finally {
         busy = false
       }
     }
 
+    const focusedInput = () => {
+      const input = context.renderer.currentFocusedRenderable as { insertText?: unknown } | null
+      return input?.insertText ? (input as unknown as PromptInput) : null
+    }
+
+    // Hold-to-talk: the words appear in the prompt while the space bar is down, and nothing is sent.
+    const dictateUntil = async (released: Promise<void>, input: PromptInput) => {
+      busy = true
+      setHolding(true)
+      setReady(false)
+      setFailure("")
+      const show = createLiveText(input)
+      try {
+        const started = await startDictation(await readyDaemon(), (partial) => {
+          watchMicrophone(partial)
+          show(`${partial.stable} ${partial.tentative}`.trim())
+        })
+        await released
+        if (disposed) return started.cancel()
+        stopWatching()
+        setHolding(false)
+        const text = (await started.finish()).trim()
+        show(text && `${text} `)
+      } catch (error) {
+        fail(error)
+      } finally {
+        stopWatching()
+        setHolding(false)
+        busy = false
+      }
+    }
+    const waitForRelease = () => {
+      clearTimeout(release)
+      release = setTimeout(() => {
+        release = undefined
+        keyUp()
+      }, RELEASE_MS)
+    }
+
+    const detector = createHoldDetector()
+    const onKey = (key: KeyPress) => {
+      if (key.name !== "space" || key.ctrl || key.meta || key.shift) {
+        detector.reset()
+        return
+      }
+      if (release) {
+        key.preventDefault()
+        waitForRelease()
+        return
+      }
+      const typed = detector.space(Date.now())
+      const input = focusedInput()
+      if (typed === null || !input || busy || recording()) return
+      key.preventDefault()
+      for (let i = 0; i < typed; i++) input.deleteCharBackward()
+      waitForRelease()
+      void dictateUntil(new Promise((resolve) => (keyUp = resolve)), input)
+    }
+    if (context.options.holdToTalk !== false) context.renderer.keyInput.on("keypress", onKey)
+    const releaseDaemon = keepDaemon(fail, () => setFailure(""))
+
     context.ui.slot({
       append: "prompt.footer.status",
       render: () => (
-        <Show when={recording()}>
-          <text fg="#f5a742">{live() ? `● ${live()}` : "● rec"}</text>
+        <Show when={failure() || recording() || holding()}>
+          <text fg={failure() ? "#f85149" : ready() ? "#3fb950" : "#f5a742"}>
+            {failure() ? "● voice error" : !ready() ? "● microphone…" : live() ? `● ${live()}` : "● rec"}
+          </text>
         </Show>
       ),
     })
@@ -84,7 +187,7 @@ export default Plugin.define({
           id: "voice.toggle",
           title: "Voice input (dictate text)",
           group: "Voice",
-          bind: "alt+v",
+          bind: "alt+v,alt+м", // the same key in a Russian layout
           palette: true,
           slash: { name: "voice" },
           enabled: () => true,
@@ -97,6 +200,12 @@ export default Plugin.define({
     }))
 
     return () => {
+      context.renderer.keyInput.off("keypress", onKey)
+      releaseDaemon()
+      stopWatching()
+      clearTimeout(release)
+      disposed = true
+      keyUp()
       if (active) active.cancel()
     }
   },

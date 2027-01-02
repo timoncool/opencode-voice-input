@@ -5,7 +5,7 @@ use std::path::Path;
 fn default_config_has_expected_values() {
     let cfg = Config::default();
     assert_eq!(cfg.engine, "tinyasr");
-    assert_eq!(cfg.language, "ru");
+    assert_eq!(cfg.language, "auto");
     assert_eq!(cfg.tinyasr.pack, "en-ru-uk");
     assert_eq!(cfg.speech_studio.url, "http://127.0.0.1:8797");
 }

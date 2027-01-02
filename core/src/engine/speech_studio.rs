@@ -1,4 +1,4 @@
-use super::{Dictation, Engine, Job, Partial};
+use super::{Dictation, Engine, Job, Partial, mark_ready};
 use crate::capture;
 use crate::wav;
 use std::sync::{Arc, Mutex};
@@ -21,12 +21,15 @@ impl Engine for SpeechStudioEngine {
 
     fn start(&self) -> Result<Box<dyn Dictation>, String> {
         let url = self.url.clone();
-        Job::spawn(move |_partial: Arc<Mutex<Partial>>, stop: &std::sync::mpsc::Receiver<()>| {
+        Job::spawn(move |partial: Arc<Mutex<Partial>>, stop: &std::sync::mpsc::Receiver<()>| {
             let capture = capture::start()?;
             let mut audio: Vec<f32> = Vec::with_capacity(16_000 * 8);
             loop {
                 match capture.rx.recv_timeout(Duration::from_millis(20)) {
-                    Ok(chunk) => audio.extend_from_slice(&chunk),
+                    Ok(chunk) => {
+                        mark_ready(&partial, &chunk);
+                        audio.extend_from_slice(&chunk);
+                    }
                     Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                     Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
                 }

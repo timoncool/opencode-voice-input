@@ -39,7 +39,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             engine: "tinyasr".into(),
-            language: "ru".into(),
+            language: "auto".into(),
             tinyasr: TinyAsrCfg::default(),
             speech_studio: SpeechStudioCfg::default(),
         }
@@ -51,15 +51,34 @@ fn env_path(name: &str) -> Option<PathBuf> {
 }
 
 fn home() -> PathBuf {
-    env_path("USERPROFILE").unwrap_or_else(|| PathBuf::from("."))
+    let name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    env_path(name).unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// Base directory for the config and for Hex's endpoint file; `appDataDir` in `plugin/src/core.ts` must match.
 fn appdata_in_env() -> PathBuf {
-    env_path("APPDATA").unwrap_or_else(|| home().join("AppData").join("Roaming"))
+    if cfg!(windows) {
+        env_path("APPDATA").unwrap_or_else(|| home().join("AppData").join("Roaming"))
+    } else {
+        unix_data_dir()
+    }
 }
 
+/// Base directory for models and the core binary; `localDataDir` in `plugin/src/core.ts` must match.
 fn localappdata_in_env() -> PathBuf {
-    env_path("LOCALAPPDATA").unwrap_or_else(|| home().join("AppData").join("Local"))
+    if cfg!(windows) {
+        env_path("LOCALAPPDATA").unwrap_or_else(|| home().join("AppData").join("Local"))
+    } else {
+        unix_data_dir()
+    }
+}
+
+fn unix_data_dir() -> PathBuf {
+    if cfg!(target_os = "macos") {
+        home().join("Library").join("Application Support")
+    } else {
+        env_path("XDG_DATA_HOME").unwrap_or_else(|| home().join(".local").join("share"))
+    }
 }
 
 pub fn config_path_in(appdata: &Path) -> PathBuf {

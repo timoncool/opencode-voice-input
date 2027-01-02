@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **macOS (Apple Silicon) and Linux x64**: release binaries, CI, and platform data directories that match Hex's own.
+- **Hold-to-talk in the TUI**: hold the space bar and speak. The words appear in the prompt, and nothing is sent.
+  The plugin option `holdToTalk: false` turns this off.
+- **Languages from the system**: new configs use `"language": "auto"`, which is English plus the system's languages. The setting also takes a list, such as `"auto,de"`, and the plugin downloads the TinyASR packs it needs. Existing configs keep their language.
+- Dictation partials carry `ready`, which turns true once the microphone delivers sound.
+
+### Changed
+
+- The daemon exits a minute after OpenCode stops using it. With the TUI that is after its window closes, with Desktop after OpenCode's background service stops.
+- The dot in the TUI footer is green while recording and red after an error, including a silent microphone. `alt+v` also works in a Russian layout.
+- On macOS and Linux the endpoint file with the token is readable by its owner only, and SIGTERM stops the daemon cleanly.
+
+### Fixed
+
+- After a crash of the daemon, the plugin no longer sends the token to whatever listens on its old port.
+- A release is published only after the binaries for all platforms are built.
+- `/voice` and `alt+v` said "Open a session first" in an open session when session tabs were turned off.
+
 ## [0.2.2] - 2026-12-19
 
 ### Fixed
